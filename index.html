@@ -277,6 +277,10 @@
     .dyn-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
     .dyn-row input { flex: 1; }
     canvas.chart { width: 100%; max-width: 100%; height: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    .receipt-preview {
+      max-width: 280px; width: 100%; border-radius: 10px;
+      border: 1px solid var(--border); margin-top: 10px;
+    }
     .toast {
       position: fixed; bottom: 24px; right: 24px; z-index: 3000;
       background: var(--text); color: #fff; padding: 12px 20px; border-radius: 999px;
@@ -459,7 +463,7 @@
             <label>Payment Screenshot (Mandatory for Online Payment) *</label>
             <input type="file" id="custScreenshot" accept="image/*" />
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:18px;">Place Order & Download Receipt</button>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:18px;">Place Order & Download Receipt Image</button>
         </form>
       </div>
     </div>
@@ -764,68 +768,54 @@
       messages: []
     };
 
-    let state = loadState();
-    let cart = JSON.parse(localStorage.getItem("flow_bakes_cart") || "[]");
+    // 100% Cloudflare KV state (no localStorage for DB data)
+    let state = structuredClone(DEFAULT_STATE);
+    let cart = [];
     let activeCat = "All";
     let slideIdx = 0;
     let authMode = "login";
     let adminToken = sessionStorage.getItem("flow_admin_token") || "";
 
-    function loadState() {
+    async function loadFromCloudflare() {
       try {
-        const s = localStorage.getItem("flow_bakes_state_v2");
-        return s ? { ...DEFAULT_STATE, ...JSON.parse(s) } : structuredClone(DEFAULT_STATE);
-      } catch {
-        return structuredClone(DEFAULT_STATE);
+        const res = await fetch("/api/state");
+        if (!res.ok) return;
+        const remote = await res.json();
+        if (remote) {
+          state = { ...DEFAULT_STATE, ...remote };
+          renderAll();
+        }
+      } catch (err) {
+        toast("Could not load data from Cloudflare KV.");
       }
     }
 
     async function saveState() {
       renderAll();
+      if (!adminToken) return;
       try {
-        localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
-      } catch (err) {
-        toast("Local storage full — try smaller images.");
-      }
-      if (adminToken) {
-        try {
-          const res = await fetch("/api/state", {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + adminToken
-            },
-            body: JSON.stringify(state)
-          });
-          if (res.status === 401) {
-            adminToken = "";
-            sessionStorage.removeItem("flow_admin_token");
-            toast("Session expired. Please login again.");
-          }
-        } catch {
-          console.warn("Could not sync to Cloudflare KV right now.");
+        const res = await fetch("/api/state", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + adminToken
+          },
+          body: JSON.stringify(state)
+        });
+        if (res.status === 401) {
+          adminToken = "";
+          sessionStorage.removeItem("flow_admin_token");
+          toast("Session expired. Please login again.");
+        } else if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          toast(data.error || "Failed to save to Cloudflare KV.");
         }
+      } catch {
+        toast("Network error saving to Cloudflare KV.");
       }
     }
 
-    (async function syncFromCloudflare() {
-      try {
-        const res = await fetch("/api/state");
-        const remote = await res.json();
-        if (remote) {
-          state = { ...DEFAULT_STATE, ...remote };
-          try {
-            localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
-          } catch {}
-          renderAll();
-        }
-      } catch {}
-    })();
-
     function saveCart() {
-      try {
-        localStorage.setItem("flow_bakes_cart", JSON.stringify(cart));
-      } catch {}
       updateCartBadge();
     }
 
@@ -835,7 +825,6 @@
       setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-    // Automatically compress uploaded images so multiple products fit easily in localStorage & Cloudflare KV
     function fileToDataURL(file, maxW = 720, quality = 0.72) {
       return new Promise((res, rej) => {
         if (!file) return res(null);
@@ -868,6 +857,146 @@
         };
         r.readAsDataURL(file);
       });
+    }
+
+    function loadImage(src) {
+      return new Promise((res, rej) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => res(img);
+        img.onerror = rej;
+        img.src = src;
+      });
+    }
+
+    async function generateReceiptImage(order) {
+      const width = 620;
+      const lineH = 26;
+      let extraImgH = 0;
+      let proofImg = null;
+      if (order.screenshot) {
+        try {
+          proofImg = await loadImage(order.screenshot);
+          extraImgH = Math.min(260, Math.round((proofImg.height * 460) / proofImg.width)) + 56;
+        } catch {}
+      }
+
+      const itemsCount = order.items.length;
+      const height = 430 + itemsCount * lineH + extraImgH;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#fdfcf9";
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(24, 24, width - 48, height - 48);
+      ctx.strokeStyle = "#e6e1d5";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 24, width - 48, height - 48);
+
+      ctx.fillStyle = "#6d7f2a";
+      ctx.fillRect(24, 24, width - 48, 86);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 32px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FLOW BAKES", width / 2, 66);
+      ctx.font = "14px Inter, Arial, sans-serif";
+      ctx.fillText("Official Order Receipt", width / 2, 92);
+
+      let y = 144;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#1c1b18";
+      ctx.font = "bold 15px Inter, Arial, sans-serif";
+      ctx.fillText(`Order ID: ${order.id}`, 48, y); y += 22;
+      ctx.font = "14px Inter, Arial, sans-serif";
+      ctx.fillStyle = "#6b675e";
+      ctx.fillText(`Date: ${new Date(order.date).toLocaleString()}`, 48, y); y += 28;
+
+      ctx.strokeStyle = "#e6e1d5";
+      ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(width - 48, y); ctx.stroke(); y += 24;
+
+      ctx.fillStyle = "#1c1b18";
+      ctx.font = "bold 14px Inter, Arial, sans-serif";
+      ctx.fillText("Customer Details", 48, y); y += 22;
+      ctx.font = "14px Inter, Arial, sans-serif";
+      ctx.fillText(`Name: ${order.customer.name}`, 48, y); y += 20;
+      ctx.fillText(`Phone: ${order.customer.phone}`, 48, y); y += 20;
+      ctx.fillText(`Province: ${order.customer.province} | District: ${order.customer.district}`, 48, y); y += 20;
+      ctx.fillText(`City: ${order.customer.city}`, 48, y); y += 20;
+      ctx.fillText(`Address: ${order.customer.address.slice(0, 68)}`, 48, y); y += 20;
+      ctx.fillText(`Payment: ${order.paymentMethod}`, 48, y); y += 24;
+
+      ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(width - 48, y); ctx.stroke(); y += 24;
+
+      ctx.font = "bold 14px Inter, Arial, sans-serif";
+      ctx.fillText("Item", 48, y);
+      ctx.textAlign = "right";
+      ctx.fillText("Amount", width - 48, y);
+      ctx.textAlign = "left";
+      y += 24;
+
+      ctx.font = "14px Inter, Arial, sans-serif";
+      order.items.forEach(i => {
+        const label = `${i.name}${i.weight ? ` (${i.weight})` : ""} x${i.qty}`;
+        ctx.fillText(label.slice(0, 44), 48, y);
+        ctx.textAlign = "right";
+        ctx.fillText(`PKR ${i.price * i.qty}`, width - 48, y);
+        ctx.textAlign = "left";
+        y += lineH;
+      });
+
+      y += 6;
+      ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(width - 48, y); ctx.stroke(); y += 24;
+
+      ctx.fillText("Subtotal:", 48, y);
+      ctx.textAlign = "right";
+      ctx.fillText(`PKR ${order.subtotal}`, width - 48, y);
+      ctx.textAlign = "left";
+      y += 22;
+
+      ctx.fillText("Delivery:", 48, y);
+      ctx.textAlign = "right";
+      ctx.fillText(`PKR ${order.delivery}`, width - 48, y);
+      ctx.textAlign = "left";
+      y += 28;
+
+      ctx.font = "bold 18px Inter, Arial, sans-serif";
+      ctx.fillStyle = "#4f5e1d";
+      ctx.fillText("TOTAL:", 48, y);
+      ctx.textAlign = "right";
+      ctx.fillText(`PKR ${order.total}`, width - 48, y);
+      ctx.textAlign = "left";
+      y += 28;
+
+      if (proofImg) {
+        ctx.fillStyle = "#1c1b18";
+        ctx.font = "bold 14px Inter, Arial, sans-serif";
+        ctx.fillText("Payment Proof Screenshot:", 48, y);
+        y += 14;
+        const drawW = 460;
+        const drawH = Math.min(260, Math.round((proofImg.height * drawW) / proofImg.width));
+        ctx.drawImage(proofImg, (width - drawW) / 2, y, drawW, drawH);
+      }
+
+      return canvas.toDataURL("image/jpeg", 0.82);
+    }
+
+    function downloadDataUrl(dataUrl, filename) {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function downloadOrderReceiptImage(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      const imgData = o.receiptImage || await generateReceiptImage(o);
+      downloadDataUrl(imgData, `${o.id}-receipt.jpg`);
     }
 
     function closeMobileMenu() { document.getElementById("navLinks").classList.remove("open"); }
@@ -976,20 +1105,30 @@
     function moveSlide(dir) { if (!state.slides.length) return; slideIdx = (slideIdx + dir + state.slides.length) % state.slides.length; renderAll(); }
     function goSlide(i) { slideIdx = i; renderAll(); }
 
-    /* CONTACT FORM */
-    function submitContactMessage(e) {
+    /* CONTACT FORM -> Directly saves to Cloudflare KV via POST /api/messages */
+    async function submitContactMessage(e) {
       e.preventDefault();
-      state.messages.unshift({
+      const msg = {
         id: "MSG-" + Date.now(),
         date: new Date().toISOString(),
         name: document.getElementById("msgName").value.trim(),
         email: document.getElementById("msgEmail").value.trim(),
         phone: document.getElementById("msgPhone").value.trim(),
         body: document.getElementById("msgBody").value.trim()
-      });
-      saveState();
-      e.target.reset();
-      toast("Message sent! Our team will reply to your email.");
+      };
+      try {
+        const res = await fetch("/api/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(msg)
+        });
+        if (!res.ok) return toast("Failed to send message.");
+        state.messages.unshift(msg);
+        e.target.reset();
+        toast("Message sent to Cloudflare DB! Our team will reply soon.");
+      } catch {
+        toast("Network error sending message.");
+      }
     }
 
     /* CART & CHECKOUT */
@@ -1055,6 +1194,8 @@
         ss.style.display = "flex"; ssInput.required = true;
       }
     }
+
+    /* ORDER SUBMISSION -> Directly saves to Cloudflare KV via POST /api/orders */
     async function placeOrder(e) {
       e.preventDefault();
       const selected = cart.filter(i => i.selected);
@@ -1080,25 +1221,26 @@
         paymentMethod: payVal, screenshot, items: selected,
         initCost: initTotal, subtotal: sub, delivery: del, total: sub + del, status: "Received"
       };
-      state.orders.unshift(order);
-      cart = cart.filter(i => !i.selected);
-      saveCart(); saveState(); downloadReceipt(order);
-      e.target.reset(); closeModal("cartModal");
-      toast("Order placed! Receipt downloaded.");
-    }
-    function downloadReceipt(order) {
-      const txt = [
-        "=== FLOW BAKES RECEIPT ===",
-        `Order ID: ${order.id}`, `Date: ${new Date(order.date).toLocaleString()}`,
-        `Customer: ${order.customer.name} (${order.customer.phone})`,
-        `Address: ${order.customer.address}, ${order.customer.city}, ${order.customer.district}, ${order.customer.province}`,
-        `Payment: ${order.paymentMethod}`, "--- ITEMS ---",
-        ...order.items.map(i => `${i.name}${i.weight ? ` (${i.weight})` : ""} x${i.qty} = PKR ${i.price * i.qty}`),
-        `Delivery: PKR ${order.delivery}`, `TOTAL: PKR ${order.total}`
-      ].join("\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
-      a.download = `${order.id}-receipt.txt`; a.click();
+      const receiptImage = await generateReceiptImage(order);
+      order.receiptImage = receiptImage;
+
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(order)
+        });
+        if (!res.ok) return toast("Failed to save order to Cloudflare DB.");
+        state.orders.unshift(order);
+        cart = cart.filter(i => !i.selected);
+        saveCart();
+        downloadDataUrl(receiptImage, `${order.id}-receipt.jpg`);
+        e.target.reset();
+        closeModal("cartModal");
+        toast("Order saved to Cloudflare DB! Receipt image downloaded.");
+      } catch {
+        toast("Network error placing order.");
+      }
     }
 
     /* ADMIN AUTH (Cloudflare KV) */
@@ -1112,6 +1254,7 @@
 
     async function openAdmin() {
       if (adminToken) {
+        await loadFromCloudflare();
         populateAdmin();
         document.getElementById("adminModal").classList.add("open");
         return;
@@ -1151,6 +1294,7 @@
         sessionStorage.setItem("flow_admin_token", adminToken);
         e.target.reset();
         closeModal("authModal");
+        await loadFromCloudflare();
         populateAdmin();
         document.getElementById("adminModal").classList.add("open");
         toast(authMode === "setup" ? "Admin saved in Cloudflare KV!" : "Welcome back!");
@@ -1267,7 +1411,7 @@
         </div>`;
       }).join("");
     }
-    function deleteMessage(idx) { state.messages.splice(idx, 1); saveState(); renderAdminMessages(); }
+    async function deleteMessage(idx) { state.messages.splice(idx, 1); await saveState(); renderAdminMessages(); }
 
     async function saveSections() {
       state.sections.homeTitle = document.getElementById("edHomeTitle").value;
@@ -1283,7 +1427,7 @@
       if (hi) state.sections.homeImage = hi;
       const ci = await fileToDataURL(document.getElementById("edContactImg").files[0], 900, 0.75);
       if (ci) state.sections.contactImage = ci;
-      saveState(); toast("Sections updated");
+      await saveState(); toast("Sections saved to Cloudflare DB");
     }
 
     function addIngredientInput(containerId) {
@@ -1292,10 +1436,10 @@
       div.innerHTML = `<input placeholder="Ingredient..." /><button type="button" class="btn btn-outline btn-sm" onclick="this.parentElement.remove()">&times;</button>`;
       document.getElementById(containerId).appendChild(div);
     }
-    function addCategory() {
+    async function addCategory() {
       const v = document.getElementById("newCatInput").value.trim();
       if (!v) return;
-      if (!state.categories.includes(v)) { state.categories.push(v); state.categoryDiscounts[v] = 0; saveState(); populateAdmin(); toast("Category saved"); }
+      if (!state.categories.includes(v)) { state.categories.push(v); state.categoryDiscounts[v] = 0; await saveState(); populateAdmin(); toast("Category saved"); }
       document.getElementById("newCatInput").value = "";
     }
     async function publishProduct() {
@@ -1312,7 +1456,7 @@
       state.products.push({ id: "p" + Date.now(), name, category, initCost, finalCost, discount: 0, weight, ingredients, image });
       await saveState();
       populateAdmin();
-      toast("Product published");
+      toast("Product saved to Cloudflare DB");
       document.getElementById("newProdName").value = "";
       document.getElementById("newProdInit").value = "";
       document.getElementById("newProdFinal").value = "";
@@ -1321,13 +1465,13 @@
       document.getElementById("newProdIngredients").innerHTML = "";
       addIngredientInput("newProdIngredients");
     }
-    function updateProduct(idx, field, val) { state.products[idx][field] = val; saveState(); toast("Product updated"); }
-    function deleteProduct(idx) { state.products.splice(idx, 1); saveState(); populateAdmin(); }
+    async function updateProduct(idx, field, val) { state.products[idx][field] = val; await saveState(); toast("Product updated"); }
+    async function deleteProduct(idx) { state.products.splice(idx, 1); await saveState(); populateAdmin(); }
 
-    function saveDiscounts() {
+    async function saveDiscounts() {
       document.querySelectorAll("[data-cat-disc]").forEach(el => { state.categoryDiscounts[el.dataset.catDisc] = Number(el.value || 0); });
       state.deliveryCharge = Number(document.getElementById("edDeliveryCharge").value || 0);
-      saveState(); toast("Discounts & delivery saved");
+      await saveState(); toast("Discounts & delivery saved");
     }
 
     async function addDeal() {
@@ -1337,18 +1481,18 @@
       if (!name || !price) return toast("Enter deal name and price");
       const image = (await fileToDataURL(document.getElementById("newDealImg").files[0], 700, 0.7)) || "https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=800&q=80";
       state.deals.push({ id: "d" + Date.now(), name, price, desc, image });
-      await saveState(); populateAdmin(); toast("Deal added");
+      await saveState(); populateAdmin(); toast("Deal saved to Cloudflare DB");
       document.getElementById("newDealName").value = "";
       document.getElementById("newDealPrice").value = "";
       document.getElementById("newDealDesc").value = "";
       document.getElementById("newDealImg").value = "";
     }
-    function deleteDeal(idx) {
+    async function deleteDeal(idx) {
       if (state.deals.length <= 1) return toast("Minimum 1 deal is required");
-      state.deals.splice(idx, 1); saveState(); populateAdmin();
+      state.deals.splice(idx, 1); await saveState(); populateAdmin();
     }
 
-    function toggleSliderEnabled() { state.sliderEnabled = document.getElementById("sliderEnabledToggle").checked; saveState(); }
+    async function toggleSliderEnabled() { state.sliderEnabled = document.getElementById("sliderEnabledToggle").checked; await saveState(); }
     async function addSlide() {
       const type = document.getElementById("newSlideType").value;
       const url = document.getElementById("newSlideUrl").value.trim();
@@ -1356,13 +1500,13 @@
       const src = file ? await fileToDataURL(file, 1000, 0.72) : url;
       if (!src) return toast("Select a file or paste a URL");
       state.slides.push({ id: "s" + Date.now(), type, src });
-      await saveState(); populateAdmin(); toast("Slide added");
+      await saveState(); populateAdmin(); toast("Slide saved");
       document.getElementById("newSlideUrl").value = "";
       document.getElementById("newSlideFile").value = "";
     }
-    function deleteSlide(idx) {
+    async function deleteSlide(idx) {
       if (state.slides.length <= 1) return toast("Minimum 1 slide is required");
-      state.slides.splice(idx, 1); slideIdx = 0; saveState(); populateAdmin();
+      state.slides.splice(idx, 1); slideIdx = 0; await saveState(); populateAdmin();
     }
 
     function renderAdminOrders() {
@@ -1370,23 +1514,26 @@
       const filtered = q ? state.orders.filter(o => o.customer.phone.includes(q)) : state.orders;
       document.getElementById("adminOrdersList").innerHTML = filtered.length ? filtered.map(o =>
         `<div class="admin-card">
-          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;">
             <div><strong>${o.id}</strong> — ${o.customer.name} (${o.customer.phone})</div>
-            <select onchange="updateOrderStatus('${o.id}',this.value)" style="padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
-              <option ${o.status === "Received" ? "selected" : ""}>Received</option>
-              <option ${o.status === "Delivered" ? "selected" : ""}>Delivered</option>
-            </select>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-primary btn-sm" onclick="downloadOrderReceiptImage('${o.id}')">Download Receipt Image</button>
+              <select onchange="updateOrderStatus('${o.id}',this.value)" style="padding:4px 8px;border-radius:8px;border:1px solid var(--border);">
+                <option ${o.status === "Received" ? "selected" : ""}>Received</option>
+                <option ${o.status === "Delivered" ? "selected" : ""}>Delivered</option>
+              </select>
+            </div>
           </div>
           <div style="font-size:0.84rem;color:var(--muted);margin:6px 0;">
             ${o.customer.address}, ${o.customer.city}, ${o.customer.district}, ${o.customer.province} | Payment: ${o.paymentMethod} | Total: PKR ${o.total}
           </div>
-          ${o.screenshot ? `<img src="${o.screenshot}" alt="Payment Proof" style="max-width:200px;border-radius:8px;border:1px solid var(--border);margin-top:8px;" />` : ""}
+          ${o.receiptImage ? `<img src="${o.receiptImage}" alt="Order Receipt Image" class="receipt-preview" />` : ""}
         </div>`
       ).join("") : `<p style="color:var(--muted);">No orders found.</p>`;
     }
-    function updateOrderStatus(id, status) {
+    async function updateOrderStatus(id, status) {
       const o = state.orders.find(x => x.id === id);
-      if (o) { o.status = status; saveState(); toast("Status updated"); }
+      if (o) { o.status = status; await saveState(); toast("Status updated"); }
     }
 
     function parseDDMMYYYY(s) { const p = s.split("-"); return p.length === 3 ? new Date(`${p[2]}-${p[1]}-${p[0]}`) : null; }
@@ -1441,27 +1588,28 @@
       if (arr.length <= 1) return toast("Minimum 1 account required");
       arr.splice(i, 1); renderAdminPayments();
     }
-    function savePaymentAccounts() { saveState(); toast("Payment methods saved"); }
+    async function savePaymentAccounts() { await saveState(); toast("Payment methods saved"); }
 
-    function addSocial() {
+    async function addSocial() {
       const name = document.getElementById("newSocialName").value.trim();
       const url = document.getElementById("newSocialUrl").value.trim();
       if (!name || !url) return toast("Enter platform name and URL/number");
       state.socials.push({ id: "so" + Date.now(), name, url });
-      saveState(); populateAdmin(); toast("Social icon added to footer");
+      await saveState(); populateAdmin(); toast("Social icon added to footer");
       document.getElementById("newSocialName").value = "";
       document.getElementById("newSocialUrl").value = "";
     }
-    function deleteSocial(idx) { state.socials.splice(idx, 1); saveState(); populateAdmin(); }
+    async function deleteSocial(idx) { state.socials.splice(idx, 1); await saveState(); populateAdmin(); }
 
-    function saveContact() {
+    async function saveContact() {
       state.contact.email = document.getElementById("edContactEmail").value.trim();
       state.contact.phone = document.getElementById("edContactPhone").value.trim();
       state.contact.address = document.getElementById("edContactAddress").value.trim();
-      saveState(); toast("Contact saved");
+      await saveState(); toast("Contact saved");
     }
 
     renderAll();
+    loadFromCloudflare();
   </script>
 </body>
 </html>
