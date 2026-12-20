@@ -725,6 +725,8 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    // Apne actual Cloudflare Worker URL se replace karein (bina trailing slash ke)
+const API_BASE = "https://flowbakes.madnisialpro.workers.dev";
     const DEFAULT_STATE = {
       sections: {
         homeEyebrow: "Artisan Bakery",
