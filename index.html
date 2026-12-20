@@ -147,6 +147,12 @@
     .card-body { padding: 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
     .card-cat { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-dark); font-weight: 600; }
     .card-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 600; }
+    .card-weight {
+      display: inline-block; width: fit-content;
+      font-size: 0.78rem; font-weight: 600; color: var(--accent-dark);
+      background: var(--surface-soft); border: 1px solid var(--border);
+      padding: 2px 9px; border-radius: 999px;
+    }
     .card-ing { font-size: 0.82rem; color: var(--muted); }
     .price-row { display: flex; align-items: baseline; gap: 8px; margin-top: auto; padding-top: 8px; }
     .price-now { font-size: 1.1rem; font-weight: 700; color: var(--text); }
@@ -427,15 +433,26 @@
           <div class="form-grid">
             <div class="field"><label>Full Name *</label><input required id="custName" /></div>
             <div class="field"><label>Phone Number *</label><input required id="custPhone" placeholder="03001234567" /></div>
-            <div class="field"><label>Province *</label><input required id="custProvince" /></div>
-            <div class="field"><label>District *</label><input required id="custDistrict" /></div>
-            <div class="field"><label>City *</label><input required id="custCity" /></div>
+            <div class="field"><label>Province *</label>
+              <select required id="custProvince">
+                <option value="">Select Province</option>
+                <option value="Punjab">Punjab</option>
+                <option value="Sindh">Sindh</option>
+                <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
+                <option value="Balochistan">Balochistan</option>
+                <option value="Islamabad Capital Territory">Islamabad Capital Territory</option>
+                <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
+                <option value="Azad Jammu & Kashmir">Azad Jammu & Kashmir</option>
+              </select>
+            </div>
+            <div class="field"><label>District *</label><input required id="custDistrict" placeholder="Enter district" /></div>
+            <div class="field"><label>City *</label><input required id="custCity" placeholder="Enter city" /></div>
             <div class="field"><label>Payment Method *</label>
               <select required id="custPayment" onchange="renderPaymentHint()">
                 <option value="COD">Cash on Delivery (COD)</option>
               </select>
             </div>
-            <div class="field full"><label>Full Address *</label><textarea required id="custAddress" rows="2"></textarea></div>
+            <div class="field full"><label>Full Address *</label><textarea required id="custAddress" rows="2" placeholder="House / Street / Area / Landmark"></textarea></div>
           </div>
           <div id="paymentHintBox"></div>
           <div class="field full" id="screenshotField" style="display:none;margin-top:12px;">
@@ -542,7 +559,7 @@
                 </div>
                 <div class="field"><label>Initial Cost (Admin) *</label><input type="number" id="newProdInit" min="0" /></div>
                 <div class="field"><label>Final Cost (Customer) *</label><input type="number" id="newProdFinal" min="0" /></div>
-                <div class="field"><label>Quantity / Stock (Optional)</label><input type="number" id="newProdQty" min="0" placeholder="e.g. 20 (leave empty if unlimited)" /></div>
+                <div class="field"><label>Weight / Quantity (Optional — e.g. 500g, 1 kg)</label><input type="text" id="newProdQty" placeholder="e.g. 500g, 1 kg, 250ml" /></div>
                 <div class="field"><label>Product Image (from device)</label><input type="file" accept="image/*" id="newProdImg" /></div>
               </div>
               <div style="margin-top:14px;">
@@ -566,7 +583,7 @@
             <h3>Manage Products</h3>
             <div class="admin-card table-wrap">
               <table>
-                <thead><tr><th>Name</th><th>Category</th><th>Init Cost</th><th>Final Cost</th><th>Discount %</th><th>Qty</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Name</th><th>Category</th><th>Init Cost</th><th>Final Cost</th><th>Discount %</th><th>Weight / Qty</th><th>Actions</th></tr></thead>
                 <tbody id="adminProductsTable"></tbody>
               </table>
             </div>
@@ -723,12 +740,12 @@
       categoryDiscounts: { Savory: 0, Dessert: 0, Drink: 0 },
       deliveryCharge: 200,
       products: [
-        { id: "p1", name: "Belgian Chocolate Cake", category: "Dessert", initCost: 1100, finalCost: 2200, discount: 10, quantity: 12, ingredients: ["Dark Chocolate", "Butter", "Cocoa"], image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80" },
-        { id: "p2", name: "Berry Glaze Cheesecake", category: "Dessert", initCost: 850, finalCost: 1650, discount: 0, quantity: null, ingredients: ["Cream Cheese", "Mixed Berries", "Biscuit Base"], image: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=80" },
-        { id: "p3", name: "Butter Croissant", category: "Savory", initCost: 160, finalCost: 340, discount: 0, quantity: 24, ingredients: ["Laminated Dough", "French Butter"], image: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80" },
-        { id: "p4", name: "Chicken Puff Pastry", category: "Savory", initCost: 190, finalCost: 380, discount: 5, quantity: null, ingredients: ["Flaky Pastry", "Spiced Chicken", "Herbs"], image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80" },
-        { id: "p5", name: "Iced Caramel Latte", category: "Drink", initCost: 180, finalCost: 460, discount: 0, quantity: null, ingredients: ["Espresso", "Cold Milk", "Caramel Drizzle"], image: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=800&q=80" },
-        { id: "p6", name: "Matcha Cream Frappe", category: "Drink", initCost: 220, finalCost: 540, discount: 0, quantity: 15, ingredients: ["Matcha", "Milk", "Whipped Cream"], image: "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=800&q=80" }
+        { id: "p1", name: "Belgian Chocolate Cake", category: "Dessert", initCost: 1100, finalCost: 2200, discount: 10, weight: "1 kg", ingredients: ["Dark Chocolate", "Butter", "Cocoa"], image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80" },
+        { id: "p2", name: "Berry Glaze Cheesecake", category: "Dessert", initCost: 850, finalCost: 1650, discount: 0, weight: "750g", ingredients: ["Cream Cheese", "Mixed Berries", "Biscuit Base"], image: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=80" },
+        { id: "p3", name: "Butter Croissant", category: "Savory", initCost: 160, finalCost: 340, discount: 0, weight: "120g", ingredients: ["Laminated Dough", "French Butter"], image: "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80" },
+        { id: "p4", name: "Chicken Puff Pastry", category: "Savory", initCost: 190, finalCost: 380, discount: 5, weight: "150g", ingredients: ["Flaky Pastry", "Spiced Chicken", "Herbs"], image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80" },
+        { id: "p5", name: "Iced Caramel Latte", category: "Drink", initCost: 180, finalCost: 460, discount: 0, weight: "350ml", ingredients: ["Espresso", "Cold Milk", "Caramel Drizzle"], image: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=800&q=80" },
+        { id: "p6", name: "Matcha Cream Frappe", category: "Drink", initCost: 220, finalCost: 540, discount: 0, weight: "400ml", ingredients: ["Matcha", "Milk", "Whipped Cream"], image: "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=800&q=80" }
       ],
       deals: [
         { id: "d1", name: "Afternoon Tea Box", price: 2150, desc: "2 Butter Croissants + 2 Iced Caramel Lattes + 1 Pastry Slice", image: "https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=800&q=80" },
@@ -764,8 +781,12 @@
     }
 
     async function saveState() {
-      localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
       renderAll();
+      try {
+        localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
+      } catch (err) {
+        toast("Local storage full — try smaller images.");
+      }
       if (adminToken) {
         try {
           const res = await fetch("/api/state", {
@@ -793,27 +814,62 @@
         const remote = await res.json();
         if (remote) {
           state = { ...DEFAULT_STATE, ...remote };
-          localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
+          try {
+            localStorage.setItem("flow_bakes_state_v2", JSON.stringify(state));
+          } catch {}
           renderAll();
         }
       } catch {}
     })();
 
-    function saveCart() { localStorage.setItem("flow_bakes_cart", JSON.stringify(cart)); updateCartBadge(); }
+    function saveCart() {
+      try {
+        localStorage.setItem("flow_bakes_cart", JSON.stringify(cart));
+      } catch {}
+      updateCartBadge();
+    }
+
     function toast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg; t.classList.add("show");
       setTimeout(() => t.classList.remove("show"), 2600);
     }
-    function fileToDataURL(file) {
+
+    // Automatically compress uploaded images so multiple products fit easily in localStorage & Cloudflare KV
+    function fileToDataURL(file, maxW = 720, quality = 0.72) {
       return new Promise((res, rej) => {
         if (!file) return res(null);
+        if (file.type && file.type.startsWith("video/")) {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+          return;
+        }
         const r = new FileReader();
-        r.onload = () => res(r.result);
         r.onerror = rej;
+        r.onload = () => {
+          const img = new Image();
+          img.onerror = () => res(r.result);
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxW) {
+              h = Math.round((h * maxW) / w);
+              w = maxW;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            res(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = r.result;
+        };
         r.readAsDataURL(file);
       });
     }
+
     function closeMobileMenu() { document.getElementById("navLinks").classList.remove("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 
@@ -860,6 +916,7 @@
       const list = activeCat === "All" ? state.products : state.products.filter(p => p.category === activeCat);
       document.getElementById("productsGrid").innerHTML = list.map(p => {
         const pr = effectivePrice(p);
+        const w = p.weight || p.quantity || "";
         return `<article class="card">
           <div class="card-img-wrap">
             ${pr.disc > 0 ? `<span class="discount-pill">-${pr.disc}%</span>` : ""}
@@ -868,8 +925,8 @@
           <div class="card-body">
             <span class="card-cat">${p.category}</span>
             <h3 class="card-title">${p.name}</h3>
+            ${w ? `<span class="card-weight">${w}</span>` : ""}
             ${p.ingredients?.length ? `<p class="card-ing">${p.ingredients.join(", ")}</p>` : ""}
-            ${p.quantity !== null && p.quantity !== undefined ? `<p class="card-ing">Stock: ${p.quantity}</p>` : ""}
             <div class="price-row">
               <span class="price-now">PKR ${pr.final}</span>
               ${pr.disc > 0 ? `<span class="price-old">PKR ${p.finalCost}</span>` : ""}
@@ -943,10 +1000,10 @@
       if (existing) existing.qty += 1;
       else if (type === "product") {
         const p = state.products.find(x => x.id === id);
-        cart.push({ key, type, id, name: p.name, price: effectivePrice(p).final, initCost: p.initCost, image: p.image, qty: 1, selected: true });
+        cart.push({ key, type, id, name: p.name, weight: p.weight || p.quantity || "", price: effectivePrice(p).final, initCost: p.initCost, image: p.image, qty: 1, selected: true });
       } else {
         const d = state.deals.find(x => x.id === id);
-        cart.push({ key, type, id, name: d.name, price: Number(d.price), initCost: Math.round(d.price * 0.5), image: d.image, qty: 1, selected: true });
+        cart.push({ key, type, id, name: d.name, weight: "", price: Number(d.price), initCost: Math.round(d.price * 0.5), image: d.image, qty: 1, selected: true });
       }
       saveCart(); toast("Added to cart");
     }
@@ -962,7 +1019,7 @@
         `<div class="cart-item">
           <input type="checkbox" ${item.selected ? "checked" : ""} onchange="toggleCartItem(${idx})" />
           <img src="${item.image}" alt="${item.name}" />
-          <div><strong>${item.name}</strong><div style="font-size:0.84rem;color:var(--muted);">PKR ${item.price} each</div></div>
+          <div><strong>${item.name}</strong>${item.weight ? ` <span style="font-size:0.78rem;color:var(--muted);">(${item.weight})</span>` : ""}<div style="font-size:0.84rem;color:var(--muted);">PKR ${item.price} each</div></div>
           <div class="qty-ctrl">
             <button type="button" onclick="changeQty(${idx},-1)">-</button>
             <span>${item.qty}</span>
@@ -1006,7 +1063,7 @@
       const isOnline = payVal !== "COD";
       const ssFile = document.getElementById("custScreenshot").files[0];
       if (isOnline && !ssFile) return toast("Payment screenshot is mandatory");
-      const screenshot = isOnline ? await fileToDataURL(ssFile) : null;
+      const screenshot = isOnline ? await fileToDataURL(ssFile, 900, 0.72) : null;
       const sub = selected.reduce((s, i) => s + i.price * i.qty, 0);
       const initTotal = selected.reduce((s, i) => s + (i.initCost || 0) * i.qty, 0);
       const del = Number(state.deliveryCharge || 0);
@@ -1015,7 +1072,7 @@
         customer: {
           name: document.getElementById("custName").value.trim(),
           phone: document.getElementById("custPhone").value.trim(),
-          province: document.getElementById("custProvince").value.trim(),
+          province: document.getElementById("custProvince").value,
           district: document.getElementById("custDistrict").value.trim(),
           city: document.getElementById("custCity").value.trim(),
           address: document.getElementById("custAddress").value.trim()
@@ -1036,7 +1093,7 @@
         `Customer: ${order.customer.name} (${order.customer.phone})`,
         `Address: ${order.customer.address}, ${order.customer.city}, ${order.customer.district}, ${order.customer.province}`,
         `Payment: ${order.paymentMethod}`, "--- ITEMS ---",
-        ...order.items.map(i => `${i.name} x${i.qty} = PKR ${i.price * i.qty}`),
+        ...order.items.map(i => `${i.name}${i.weight ? ` (${i.weight})` : ""} x${i.qty} = PKR ${i.price * i.qty}`),
         `Delivery: PKR ${order.delivery}`, `TOTAL: PKR ${order.total}`
       ].join("\n");
       const a = document.createElement("a");
@@ -1147,7 +1204,7 @@
           <td><input type="number" value="${p.initCost}" onchange="updateProduct(${idx},'initCost',Number(this.value))" style="width:80px;padding:6px;"/></td>
           <td><input type="number" value="${p.finalCost}" onchange="updateProduct(${idx},'finalCost',Number(this.value))" style="width:80px;padding:6px;"/></td>
           <td><input type="number" value="${p.discount || 0}" onchange="updateProduct(${idx},'discount',Number(this.value))" style="width:65px;padding:6px;"/></td>
-          <td><input type="number" min="0" value="${p.quantity ?? ''}" placeholder="∞" onchange="updateProduct(${idx},'quantity',this.value === '' ? null : Number(this.value))" style="width:65px;padding:6px;"/></td>
+          <td><input type="text" value="${p.weight || p.quantity || ''}" placeholder="e.g. 500g" onchange="updateProduct(${idx},'weight',this.value.trim())" style="width:85px;padding:6px;"/></td>
           <td><button class="btn btn-danger btn-sm" onclick="deleteProduct(${idx})">Delete</button></td>
         </tr>`
       ).join("");
@@ -1222,9 +1279,9 @@
       state.sections.dealsSubtitle = document.getElementById("edDealsSubtitle").value;
       state.sections.contactTitle = document.getElementById("edContactTitle").value;
       state.sections.contactSubtitle = document.getElementById("edContactSubtitle").value;
-      const hi = await fileToDataURL(document.getElementById("edHomeImg").files[0]);
+      const hi = await fileToDataURL(document.getElementById("edHomeImg").files[0], 1280, 0.78);
       if (hi) state.sections.homeImage = hi;
-      const ci = await fileToDataURL(document.getElementById("edContactImg").files[0]);
+      const ci = await fileToDataURL(document.getElementById("edContactImg").files[0], 900, 0.75);
       if (ci) state.sections.contactImage = ci;
       saveState(); toast("Sections updated");
     }
@@ -1246,18 +1303,23 @@
       const category = document.getElementById("newProdCat").value.trim();
       const initCost = Number(document.getElementById("newProdInit").value || 0);
       const finalCost = Number(document.getElementById("newProdFinal").value || 0);
-      const qtyRaw = document.getElementById("newProdQty").value.trim();
-      const quantity = qtyRaw === "" ? null : Number(qtyRaw);
+      const weight = document.getElementById("newProdQty").value.trim();
       if (!name || !category || !finalCost) return toast("Fill required product fields");
       if (!state.categories.includes(category)) { state.categories.push(category); state.categoryDiscounts[category] = 0; }
       const ingredients = [...document.querySelectorAll("#newProdIngredients input")].map(i => i.value.trim()).filter(Boolean);
-      const image = (await fileToDataURL(document.getElementById("newProdImg").files[0])) || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80";
-      state.products.push({ id: "p" + Date.now(), name, category, initCost, finalCost, discount: 0, quantity, ingredients, image });
-      saveState(); populateAdmin(); toast("Product published");
+      const imgFile = document.getElementById("newProdImg").files[0];
+      const image = (await fileToDataURL(imgFile, 700, 0.7)) || "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80";
+      state.products.push({ id: "p" + Date.now(), name, category, initCost, finalCost, discount: 0, weight, ingredients, image });
+      await saveState();
+      populateAdmin();
+      toast("Product published");
       document.getElementById("newProdName").value = "";
       document.getElementById("newProdInit").value = "";
       document.getElementById("newProdFinal").value = "";
       document.getElementById("newProdQty").value = "";
+      document.getElementById("newProdImg").value = "";
+      document.getElementById("newProdIngredients").innerHTML = "";
+      addIngredientInput("newProdIngredients");
     }
     function updateProduct(idx, field, val) { state.products[idx][field] = val; saveState(); toast("Product updated"); }
     function deleteProduct(idx) { state.products.splice(idx, 1); saveState(); populateAdmin(); }
@@ -1273,9 +1335,13 @@
       const price = Number(document.getElementById("newDealPrice").value || 0);
       const desc = document.getElementById("newDealDesc").value.trim();
       if (!name || !price) return toast("Enter deal name and price");
-      const image = (await fileToDataURL(document.getElementById("newDealImg").files[0])) || "https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=800&q=80";
+      const image = (await fileToDataURL(document.getElementById("newDealImg").files[0], 700, 0.7)) || "https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=800&q=80";
       state.deals.push({ id: "d" + Date.now(), name, price, desc, image });
-      saveState(); populateAdmin(); toast("Deal added");
+      await saveState(); populateAdmin(); toast("Deal added");
+      document.getElementById("newDealName").value = "";
+      document.getElementById("newDealPrice").value = "";
+      document.getElementById("newDealDesc").value = "";
+      document.getElementById("newDealImg").value = "";
     }
     function deleteDeal(idx) {
       if (state.deals.length <= 1) return toast("Minimum 1 deal is required");
@@ -1287,10 +1353,12 @@
       const type = document.getElementById("newSlideType").value;
       const url = document.getElementById("newSlideUrl").value.trim();
       const file = document.getElementById("newSlideFile").files[0];
-      const src = file ? await fileToDataURL(file) : url;
+      const src = file ? await fileToDataURL(file, 1000, 0.72) : url;
       if (!src) return toast("Select a file or paste a URL");
       state.slides.push({ id: "s" + Date.now(), type, src });
-      saveState(); populateAdmin(); toast("Slide added");
+      await saveState(); populateAdmin(); toast("Slide added");
+      document.getElementById("newSlideUrl").value = "";
+      document.getElementById("newSlideFile").value = "";
     }
     function deleteSlide(idx) {
       if (state.slides.length <= 1) return toast("Minimum 1 slide is required");
