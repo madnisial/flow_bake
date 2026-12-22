@@ -190,14 +190,14 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.55); border: none; cursor: pointer; transition: all 0.25s ease; }
     .dot.active { background: #fff; width: 24px; border-radius: 999px; }
 
-    /* Contact */
+    /* Contact (No Image) */
     .contact-wrap {
-      display: grid; grid-template-columns: 1fr 1.15fr; gap: 0;
-      max-width: 1120px; margin: 0 auto; background: var(--surface);
+      display: grid; grid-template-columns: 0.9fr 1.25fr; gap: 0;
+      max-width: 1020px; margin: 0 auto; background: var(--surface);
       border: 1px solid var(--border); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow);
     }
-    .contact-info { padding: 36px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 18px; justify-content: center; }
-    .contact-item { display: flex; flex-direction: column; gap: 2px; }
+    .contact-info { padding: 36px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 22px; justify-content: center; }
+    .contact-item { display: flex; flex-direction: column; gap: 4px; }
     .contact-label { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-dark); font-weight: 600; }
     .contact-form-box { padding: 36px; }
     .contact-form-box h3 { font-family: 'Playfair Display', serif; font-size: 1.4rem; margin-bottom: 14px; }
@@ -418,7 +418,7 @@
     <div class="grid" id="dealsGrid"></div>
   </section>
 
-  <!-- CONTACT -->
+  <!-- CONTACT (No Image) -->
   <section id="contact">
     <div class="section-head">
       <h2 id="contactTitle">Visit or Reach Us</h2>
@@ -438,7 +438,6 @@
           <span class="contact-label">Address</span>
           <span id="contactAddress">Main Boulevard, Bakery District</span>
         </div>
-        <img id="contactImage" src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=900&q=80" alt="Flow Bakes" style="border-radius:12px;margin-top:8px;aspect-ratio:16/10;object-fit:cover;" />
       </div>
       <div class="contact-form-box">
         <h3>Send us a Message or Complaint</h3>
@@ -622,7 +621,6 @@
                 <div class="field"><label>Deals Subtitle</label><input id="edDealsSubtitle" /></div>
                 <div class="field"><label>Contact Title</label><input id="edContactTitle" /></div>
                 <div class="field"><label>Contact Subtitle</label><input id="edContactSubtitle" /></div>
-                <div class="field full"><label>Contact Image (from device)</label><input type="file" accept="image/*" id="edContactImg" /></div>
               </div>
             </div>
             <button class="btn btn-primary" onclick="saveSections()">Save All Sections</button>
@@ -802,8 +800,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    // Apne actual Cloudflare Worker URL se replace karein (bina aakhir mein / lagaye)
-    const API_BASE = "https://flowbakes.YOUR-SUBDOMAIN.workers.dev";
+    const API_BASE = "https://api.flowbakes.com";
 
     const DEFAULT_STATE = {
       sections: {
@@ -816,8 +813,7 @@
         dealsTitle: "Exclusive Deals",
         dealsSubtitle: "Curated bakery bundles crafted for gatherings and sweet cravings.",
         contactTitle: "Visit or Reach Us",
-        contactSubtitle: "Orders, custom cakes, complaints, and catering inquiries are always welcome.",
-        contactImage: "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=900&q=80"
+        contactSubtitle: "Orders, custom cakes, complaints, and catering inquiries are always welcome."
       },
       contact: { email: "hello@flowbakes.com", phone: "+92 300 0000000", address: "Main Boulevard, Bakery District" },
       categories: ["Savory", "Dessert", "Drink"],
@@ -981,7 +977,6 @@
       });
     }
 
-    // Clean Order Receipt Image (WITHOUT payment screenshot)
     function generateReceiptImage(order) {
       const width = 620;
       const lineH = 26;
@@ -1115,7 +1110,6 @@
       document.getElementById("dealsSubtitle").textContent = state.sections.dealsSubtitle;
       document.getElementById("contactTitle").textContent = state.sections.contactTitle;
       document.getElementById("contactSubtitle").textContent = state.sections.contactSubtitle;
-      document.getElementById("contactImage").src = state.sections.contactImage;
 
       document.getElementById("contactEmail").textContent = state.contact.email;
       document.getElementById("contactPhone").textContent = state.contact.phone;
@@ -1307,7 +1301,6 @@
         paymentMethod: payVal, screenshot, items: selected,
         initCost: initTotal, subtotal: sub, delivery: del, total: sub + del, status: "Received"
       };
-      // Clean receipt image WITHOUT payment screenshot
       const receiptImage = generateReceiptImage(order);
       order.receiptImage = receiptImage;
 
@@ -1515,8 +1508,6 @@
       state.sections.contactSubtitle = document.getElementById("edContactSubtitle").value;
       const hi = await fileToDataURL(document.getElementById("edHomeImg").files[0], 1280, 0.78);
       if (hi) state.sections.homeImage = hi;
-      const ci = await fileToDataURL(document.getElementById("edContactImg").files[0], 900, 0.75);
-      if (ci) state.sections.contactImage = ci;
       await saveState(); toast("Sections saved to Cloudflare DB");
     }
 
