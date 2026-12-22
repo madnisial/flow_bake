@@ -1262,7 +1262,7 @@
         const d = state.deals.find(x => x.id === id);
         cart.push({ key, type, id, name: d.name, weight: "", price: Number(d.price), initCost: Math.round(d.price * 0.5), image: d.image, qty: 1, selected: true });
       }
-      saveCart(); openCart();
+      saveCart(); toast("Added to cart");
     }
     function openCart() { renderCartModal(); document.getElementById("cartModal").classList.add("open"); }
     function renderCartModal() {
